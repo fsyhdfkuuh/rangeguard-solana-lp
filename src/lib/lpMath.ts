@@ -433,3 +433,85 @@ export function runHistoricalLpBacktest(
     stressTests,
   };
 }
+
+export interface RangeStrategyComparison {
+  id: string;
+  label: string;
+  downPct: number;
+  upPct: number;
+  isFullRange: boolean;
+  capitalEfficiency: number;
+  timeInRangePct: number;
+  totalFeesEarnedUsd: number;
+  finalIlUsd: number;
+  netVsHodlUsd: number;
+  netVsHodlPercent: number;
+  maxDrawdownPct: number;
+  isBest: boolean;
+}
+
+/**
+ * Simultaneously backtests 4 canonical CLMM/V2 range widths on the exact same
+ * real CoinGecko OHLCV candle history so traders can see which range won vs HODL.
+ */
+export function compareRangeStrategies(
+  candles: OhlcvCandle[],
+  baseParams: LpSimulationParams,
+  currentVolume24hUsd: number,
+): RangeStrategyComparison[] {
+  const configs: Array<{
+    id: string;
+    label: string;
+    downPct: number;
+    upPct: number;
+    isFullRange: boolean;
+  }> = [
+    { id: 'tight', label: 'Tight ±5%', downPct: -5, upPct: 5, isFullRange: false },
+    { id: 'balanced', label: 'Balanced ±15%', downPct: -15, upPct: 15, isFullRange: false },
+    { id: 'wide', label: 'Wide ±35%', downPct: -35, upPct: 35, isFullRange: false },
+    { id: 'full', label: 'Full Range (V2)', downPct: -99, upPct: 9900, isFullRange: true },
+  ];
+
+  const rows = configs.map((cfg) => {
+    const minPrice = cfg.isFullRange
+      ? baseParams.minPrice
+      : Number((baseParams.entryPrice * (1 + cfg.downPct / 100)).toPrecision(6));
+    const maxPrice = cfg.isFullRange
+      ? baseParams.maxPrice
+      : Number((baseParams.entryPrice * (1 + cfg.upPct / 100)).toPrecision(6));
+
+    const res = runHistoricalLpBacktest(
+      candles,
+      {
+        ...baseParams,
+        minPrice,
+        maxPrice,
+        isFullRange: cfg.isFullRange,
+      },
+      currentVolume24hUsd,
+    );
+
+    return {
+      ...cfg,
+      capitalEfficiency: res.capitalEfficiency,
+      timeInRangePct: res.timeInRangePct,
+      totalFeesEarnedUsd: res.totalFeesEarnedUsd,
+      finalIlUsd: res.finalIlUsd,
+      netVsHodlUsd: res.netVsHodlUsd,
+      netVsHodlPercent: res.netVsHodlPercent,
+      maxDrawdownPct: res.maxDrawdownPct,
+      isBest: false,
+    };
+  });
+
+  let bestIdx = 0;
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i].netVsHodlUsd > rows[bestIdx].netVsHodlUsd) {
+      bestIdx = i;
+    }
+  }
+  if (rows[bestIdx]) {
+    rows[bestIdx].isBest = true;
+  }
+  return rows;
+}

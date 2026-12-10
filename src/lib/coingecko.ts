@@ -127,19 +127,26 @@ async function cachedFetchJson<T>(
 
   const promise = (async () => {
     const attempt = async (targetUrl: string, hdrs: Record<string, string>) => {
-      const res = await fetch(targetUrl, { headers: hdrs });
-      if (res.status === 429) {
-        await new Promise((r) => setTimeout(r, 1200));
-        const retry = await fetch(targetUrl, { headers: hdrs });
-        if (!retry.ok) {
-          throw new Error(`CoinGecko API rate-limited (${retry.status}). Wait a few seconds or add an Analyst API key.`);
+      for (let tries = 0; tries < 2; tries++) {
+        try {
+          const res = await fetch(targetUrl, { headers: hdrs });
+          if (res.status === 429 && tries === 0) {
+            await new Promise((r) => setTimeout(r, 1500));
+            continue;
+          }
+          if (!res.ok) {
+            throw new Error(`CoinGecko API HTTP ${res.status}`);
+          }
+          return (await res.json()) as T;
+        } catch (fetchErr) {
+          if (tries === 0) {
+            await new Promise((r) => setTimeout(r, 1600));
+            continue;
+          }
+          throw fetchErr;
         }
-        return (await retry.json()) as T;
       }
-      if (!res.ok) {
-        throw new Error(`CoinGecko API HTTP ${res.status}`);
-      }
-      return (await res.json()) as T;
+      throw new Error('CoinGecko API request failed after retry');
     };
 
     try {
@@ -442,6 +449,37 @@ export async function fetchTokenPools(
   );
   const inc = parseIncludedMap(json.included);
   return (json.data ?? []).map((item) => parsePoolItem(item, inc));
+}
+
+export const CURATED_SOLANA_RWA_POOLS: Array<{
+  symbol: string;
+  name: string;
+  poolAddress: string;
+  tag: string;
+}> = [
+  { symbol: 'NVDAx', name: 'NVIDIA xStock', poolAddress: '49iMatQtoyabsYAQc8GafVq6aeBFVDxSRH44oiatyyw6', tag: 'Equity RWA' },
+  { symbol: 'TSLAx', name: 'Tesla xStock', poolAddress: '8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF', tag: 'Equity RWA' },
+  { symbol: 'SPYx', name: 'S&P 500 xStock', poolAddress: '6truu3rZuiB9rKQg4VYC3Dt3QwV7DgwGqXrYUcrvnDDE', tag: 'ETF RWA' },
+  { symbol: 'AAPLx', name: 'Apple xStock', poolAddress: 'CKwJZwm7oj3nu4653N1EpDrqXbXAYXoPFiPeEnLouF8y', tag: 'Equity RWA' },
+  { symbol: 'USDY', name: 'Ondo US Treasury Yield', poolAddress: 'AGXrswVDRoUf62UX9voTXv6TCGw6fBUEwDpyUd9YdZfD', tag: 'Treasury RWA' },
+];
+
+export async function fetchSolanaRwaPools(config: CoinGeckoConfig): Promise<PoolSummary[]> {
+  const { baseUrl, headers } = getOnchainBase(config);
+  const addrs = CURATED_SOLANA_RWA_POOLS.map((p) => p.poolAddress).join(',');
+  const path = `/networks/solana/pools/multi/${encodeURIComponent(addrs)}?include=base_token,quote_token,dex`;
+  const fallback = config.apiKey ? `https://api.geckoterminal.com/api/v2${path}` : undefined;
+  const json = await cachedFetchJson<{ data?: RawJsonApiItem[]; included?: RawJsonApiItem[] }>(
+    `rwa_pools:${config.tier}`,
+    `${baseUrl}${path}`,
+    headers,
+    60_000,
+    fallback,
+  );
+  const inc = parseIncludedMap(json.included);
+  return (json.data ?? [])
+    .map((item) => parsePoolItem(item, inc))
+    .sort((a, b) => b.volume24hUsd - a.volume24hUsd);
 }
 
 export async function fetchSolanaTrendingPools(config: CoinGeckoConfig): Promise<PoolSummary[]> {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   candleInRangeFraction,
+  compareRangeStrategies,
   computeInitialPosition,
   computePositionValueAtPrice,
   runHistoricalLpBacktest,
@@ -87,5 +88,37 @@ describe('RangeGuard CLMM / V3 LP Math Engine', () => {
     expect(res.finalIlUsd).toBeLessThan(0);
     expect(res.executionCostsUsd).toBeCloseTo(10.05, 4);
     expect(res.netVsHodlUsd).toBeCloseTo(res.finalLpTotalValueUsd - res.finalHodlValueUsd, 6);
+  });
+
+  it('compares all 4 canonical LP strategies simultaneously and flags exactly one best range', () => {
+    const candles: OhlcvCandle[] = [
+      { timestamp: 1_700_000_000, open: 100, high: 101, low: 99, close: 100, volumeUsd: 5_000_000 },
+      { timestamp: 1_700_086_400, open: 100, high: 103, low: 98, close: 101, volumeUsd: 5_000_000 },
+      { timestamp: 1_700_172_800, open: 101, high: 102, low: 99, close: 100, volumeUsd: 5_000_000 },
+    ];
+
+    const rows = compareRangeStrategies(
+      candles,
+      {
+        depositUsd: 10_000,
+        entryPrice: 100,
+        minPrice: 85,
+        maxPrice: 115,
+        isFullRange: false,
+        feeTierPercent: 0.25,
+        poolTvlUsd: 2_000_000,
+        peerConcentrationFactor: 4,
+        executionSlippageBps: 10,
+        solanaTxCostUsd: 0.05,
+      },
+      5_000_000,
+    );
+
+    expect(rows).toHaveLength(4);
+    expect(rows.filter((r) => r.isBest)).toHaveLength(1);
+    // In a tight range-bound market with heavy volume, Tight ±5% earns highest net return
+    expect(rows[0].id).toBe('tight');
+    expect(rows[0].isBest).toBe(true);
+    expect(rows[0].capitalEfficiency).toBeGreaterThan(rows[1].capitalEfficiency);
   });
 });
