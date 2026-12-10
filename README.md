@@ -11,13 +11,14 @@
 
 ## Key Features
 
-1. **Cross-DEX Solana Pool Comparator & Risk Screener**
-   - Search any Solana token symbol, SPL mint address, or pool address, or browse curated Solana blue-chip/long-tail tokens (`SOL`, `JUP`, `RAY`, `BONK`, `JTO`, `WIF`, `PYTH`) and **Trending Solana Pools**.
+1. **Cross-DEX Solana Pool Comparator — Crypto & Tokenized Stocks / RWAs**
+   - Search any Solana token symbol, SPL mint address, or pool address, or browse curated Solana crypto pairs (`SOL`, `JUP`, `RAY`, `BONK`, `JTO`, `WIF`, `PYTH`), **Trending Solana Pools**, and **Solana Tokenized Equities, ETFs & Treasuries (`NVDAx`, `TSLAx`, `SPYx`, `AAPLx`, `USDY`)** via a single batch CoinGecko `/pools/multi` call.
    - Compare top pools for the same pair across **Orca Whirlpool**, **Raydium CLMM**, **Meteora DLMM**, and **Raydium AMM** side by side: TVL, 24h Volume, Vol/TVL capital efficiency, 24h Buy/Sell flow skew, fee tier, and automated Risk Score.
    - **Automated Anomaly & Rug-Risk Diagnostics**: flags spoofed/anomalous TVL ratios (e.g., >$100M TVL with <0.01× daily Vol/TVL), thin liquidity (<$50k), ultra-new pools (<7d), extreme 24h volatility, and toxic one-sided sell flow.
 
-2. **Exact Concentrated Liquidity (CLMM / V3) Position Sizer & Real OHLCV Backtester**
-   - Closed-form Uniswap V3 / Raydium CLMM / Orca Whirlpool liquidity and token-split math verified by Vitest unit tests (`npm test`).
+2. **Exact Concentrated Liquidity (CLMM / V3) Position Sizer, 4-Strategy Matrix & Real OHLCV Backtester**
+   - Closed-form Uniswap V3 / Raydium CLMM / Orca Whirlpool liquidity and token-split math verified by 7 Vitest unit tests (`npm test`).
+   - **Auto-Compare All 4 Range Widths (`Tight ±5%`, `Balanced ±15%`, `Wide ±35%`, `Full Range V2`)** simultaneously on the exact same real CoinGecko OHLCV history, highlighting the **Best Historical Range** vs HODL and letting traders click any row to load its chart & bounds instantly.
    - Replays real historical **CoinGecko OHLCV candles** (`7D 1H`, `14D 4H`, `30D 4H`, `90D 1D`): accrues fees **only** during the exact candle fraction inside `[Min Price, Max Price]`, compares **Net LP Total Value** against holding the exact initial token deposit (**HODL benchmark**), and deducts execution slippage + Solana tx overhead.
    - **No Fantasy APRs**: explicitly models competing pool concentration (`Peer k_pool`) alongside fee tier, slippage bps, and Solana tx cost—every assumption is visible and editable beside every result.
    - **Instant Price-Shock Stress Test Matrix** (`-50%` to `+50%`): shows exact token conversion (`100% Base`, `In Range`, `100% Quote`), dollar/percent IL, and days of current fees required to break even.
@@ -44,6 +45,9 @@
 
 ### 3. Real CoinGecko OHLCV Range-Band Backtester & Live Solana Mainnet RPC Risk Audit
 ![RangeGuard Backtest Charts and Solana RPC Audit](docs/screenshots/03-backtest-and-rpc-audit.png)
+
+### 4. Solana Tokenized Stocks / RWA Pools (`NVDAx`, `TSLAx`, `SPYx`, `USDY`) & 4-Strategy Range Matrix
+![RangeGuard Tokenized Stocks RWA and 4-Strategy Matrix](docs/screenshots/04-rwa-and-strategy-matrix.png)
 
 ---
 
