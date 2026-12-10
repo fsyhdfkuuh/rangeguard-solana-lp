@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Award,
   BookmarkPlus,
   Calculator,
   Check,
@@ -16,6 +17,7 @@ import type {
   SolanaWalletState,
   TimeframeOption,
 } from '../types';
+import type { RangeStrategyComparison } from '../lib/lpMath';
 import {
   formatCompactUsd,
   formatPct,
@@ -30,6 +32,7 @@ interface PositionPlannerProps {
   pool: PoolSummary;
   params: LpSimulationParams;
   result: LpSimulationResult;
+  strategyComparison: RangeStrategyComparison[];
   timeframe: TimeframeOption;
   wallet: SolanaWalletState | null;
   onParamsChange: (patch: Partial<LpSimulationParams>) => void;
@@ -54,6 +57,7 @@ export function PositionPlanner({
   pool,
   params,
   result,
+  strategyComparison,
   timeframe,
   wallet,
   onParamsChange,
@@ -577,6 +581,110 @@ export function PositionPlanner({
           </div>
         </div>
       </div>
+
+      {/* Automatic 4-Strategy CLMM Range Comparison Matrix */}
+      {strategyComparison.length > 0 && (
+        <div className="rounded-xl border border-slate-800/90 bg-[#0c1220]/90 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <div>
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                <Award className="h-4 w-4 text-emerald-400" />
+                Auto-Compare All 4 Range Widths on Real {timeframe.toUpperCase()} OHLCV History
+              </h3>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                Click any strategy row to load its bounds &amp; charts instantly — compares Fee Income vs Concentrated IL across identical market history
+              </p>
+            </div>
+            <span className="font-mono-num rounded border border-slate-800 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-300">
+              {pool.name} · {pool.dexName}
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th className="py-2 pr-3 font-medium">Range Strategy</th>
+                  <th className="px-2 py-2 text-right font-medium">Capital Eff.</th>
+                  <th className="px-2 py-2 text-right font-medium">Time In Range</th>
+                  <th className="px-2 py-2 text-right font-medium">Est. Fees</th>
+                  <th className="px-2 py-2 text-right font-medium">Concentrated IL</th>
+                  <th className="px-2 py-2 text-right font-medium">Max DD</th>
+                  <th className="py-2 pl-2 text-right font-medium">Net vs HODL ({timeframe})</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/50">
+                {strategyComparison.map((row) => {
+                  const isActive =
+                    (row.isFullRange && params.isFullRange) ||
+                    (!row.isFullRange &&
+                      !params.isFullRange &&
+                      Math.abs(downPctFromSpot - row.downPct) < 1 &&
+                      Math.abs(upPctFromSpot - row.upPct) < 1);
+
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={() =>
+                        handleApplyPreset({
+                          label: row.label,
+                          downPct: row.downPct,
+                          upPct: row.upPct,
+                          fullRange: row.isFullRange,
+                        })
+                      }
+                      className={`cursor-pointer transition ${
+                        isActive
+                          ? 'bg-emerald-500/10 hover:bg-emerald-500/15'
+                          : 'hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <td className="py-2.5 pr-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-100">{row.label}</span>
+                          {row.isBest && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                              <Award className="h-2.5 w-2.5" />
+                              Best Historical
+                            </span>
+                          )}
+                          {isActive && (
+                            <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-medium text-cyan-300">
+                              Selected
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="font-mono-num px-2 py-2.5 text-right text-cyan-300">
+                        {row.capitalEfficiency.toFixed(2)}×
+                      </td>
+                      <td className="font-mono-num px-2 py-2.5 text-right text-slate-200">
+                        {row.timeInRangePct.toFixed(1)}%
+                      </td>
+                      <td className="font-mono-num px-2 py-2.5 text-right text-emerald-400">
+                        +{formatUsd(row.totalFeesEarnedUsd)}
+                      </td>
+                      <td className="font-mono-num px-2 py-2.5 text-right text-rose-400">
+                        {formatUsd(row.finalIlUsd, true)}
+                      </td>
+                      <td className="font-mono-num px-2 py-2.5 text-right text-slate-300">
+                        -{row.maxDrawdownPct.toFixed(1)}%
+                      </td>
+                      <td
+                        className={`font-mono-num py-2.5 pl-2 text-right font-bold ${
+                          row.netVsHodlUsd >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
+                        {formatUsd(row.netVsHodlUsd, true)} ({formatPct(row.netVsHodlPercent)})
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

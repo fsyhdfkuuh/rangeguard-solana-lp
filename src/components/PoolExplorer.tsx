@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
   Flame,
   RefreshCw,
   Search,
@@ -15,11 +16,12 @@ import { formatCompactUsd, formatPct, formatPrice } from '../lib/format';
 interface PoolExplorerProps {
   pools: PoolSummary[];
   selectedPool: PoolSummary | null;
-  activeTokenMint: string | 'trending' | 'search';
+  activeTokenMint: string | 'trending' | 'rwa' | 'search';
   loading: boolean;
   error: string | null;
   onSelectToken: (mint: string) => void;
   onSelectTrending: () => void;
+  onSelectRwa: () => void;
   onSearch: (query: string) => void;
   onSelectPool: (pool: PoolSummary) => void;
   onRefresh: () => void;
@@ -33,6 +35,7 @@ export function PoolExplorer({
   error,
   onSelectToken,
   onSelectTrending,
+  onSelectRwa,
   onSearch,
   onSelectPool,
   onRefresh,
@@ -57,7 +60,7 @@ export function PoolExplorer({
               Solana DEX Pool Comparator
             </h2>
             <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
-              Raydium · Orca · Meteora · Long Tail
+              Raydium · Orca · Meteora · Crypto &amp; Tokenized Stocks
             </span>
           </div>
 
@@ -102,6 +105,20 @@ export function PoolExplorer({
           >
             <Flame className="h-3 w-3 text-amber-400" />
             Trending Solana
+          </button>
+
+          <button
+            type="button"
+            onClick={onSelectRwa}
+            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+              activeTokenMint === 'rwa'
+                ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200'
+                : 'border-cyan-500/25 bg-cyan-500/5 text-cyan-300 hover:border-cyan-500/45 hover:bg-cyan-500/10'
+            }`}
+          >
+            <Building2 className="h-3 w-3 text-cyan-400" />
+            <span>RWA &amp; Stocks</span>
+            <span className="text-[10px] text-cyan-400/80">NVDAx · SPYx</span>
           </button>
 
           {CURATED_SOLANA_TOKENS.map((tok) => {
