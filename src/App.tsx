@@ -15,12 +15,13 @@ import {
   CURATED_SOLANA_TOKENS,
   fetchPoolOhlcv,
   fetchPoolTrades,
+  fetchSolanaRwaPools,
   fetchSolanaTrendingPools,
   fetchTokenPools,
   getDefaultCoinGeckoConfig,
   searchSolanaPools,
 } from './lib/coingecko';
-import { runHistoricalLpBacktest } from './lib/lpMath';
+import { compareRangeStrategies, runHistoricalLpBacktest } from './lib/lpMath';
 import { auditPoolOnSolana } from './lib/solanaRpc';
 import { Header } from './components/Header';
 import { PoolExplorer } from './components/PoolExplorer';
@@ -67,7 +68,7 @@ export default function App() {
   const [cgConfig, setCgConfig] = useState<CoinGeckoConfig>(() => getDefaultCoinGeckoConfig());
   const [activeTab, setActiveTab] = useState<'planner' | 'log'>('planner');
 
-  const [activeTokenMint, setActiveTokenMint] = useState<string | 'trending' | 'search'>(
+  const [activeTokenMint, setActiveTokenMint] = useState<string | 'trending' | 'rwa' | 'search'>(
     CURATED_SOLANA_TOKENS[0].mint,
   );
   const [pools, setPools] = useState<PoolSummary[]>([]);
@@ -142,6 +143,23 @@ export default function App() {
       }
     } catch (err) {
       setPoolsError(err instanceof Error ? err.message : 'Failed to load trending pools');
+    } finally {
+      setLoadingPools(false);
+    }
+  }, [cgConfig, selectPoolAndInitParams]);
+
+  const loadRwaPools = useCallback(async () => {
+    setLoadingPools(true);
+    setPoolsError(null);
+    setActiveTokenMint('rwa');
+    try {
+      const list = await fetchSolanaRwaPools(cgConfig);
+      setPools(list);
+      if (list.length > 0) {
+        selectPoolAndInitParams(list[0]);
+      }
+    } catch (err) {
+      setPoolsError(err instanceof Error ? err.message : 'Failed to load Solana RWA pools');
     } finally {
       setLoadingPools(false);
     }
@@ -227,6 +245,11 @@ export default function App() {
     return runHistoricalLpBacktest(ohlcv, simParams, selectedPool?.volume24hUsd ?? 0);
   }, [ohlcv, simParams, selectedPool?.volume24hUsd]);
 
+  const strategyComparison = useMemo(() => {
+    if (!selectedPool || ohlcv.length === 0) return [];
+    return compareRangeStrategies(ohlcv, simParams, selectedPool.volume24hUsd);
+  }, [ohlcv, simParams, selectedPool]);
+
   const handleParamsChange = (patch: Partial<LpSimulationParams>) => {
     setSimParams((prev) => ({ ...prev, ...patch }));
   };
@@ -278,6 +301,8 @@ export default function App() {
   const handleRefresh = () => {
     if (activeTokenMint === 'trending') {
       void loadTrendingPools();
+    } else if (activeTokenMint === 'rwa') {
+      void loadRwaPools();
     } else if (activeTokenMint !== 'search') {
       void loadPoolsByMint(activeTokenMint);
     }
@@ -313,6 +338,7 @@ export default function App() {
               error={poolsError}
               onSelectToken={(mint) => void loadPoolsByMint(mint)}
               onSelectTrending={() => void loadTrendingPools()}
+              onSelectRwa={() => void loadRwaPools()}
               onSearch={(q) => void handleSearch(q)}
               onSelectPool={selectPoolAndInitParams}
               onRefresh={handleRefresh}
@@ -324,6 +350,7 @@ export default function App() {
                   pool={selectedPool}
                   params={simParams}
                   result={simResult}
+                  strategyComparison={strategyComparison}
                   timeframe={timeframe}
                   wallet={wallet}
                   onParamsChange={handleParamsChange}
